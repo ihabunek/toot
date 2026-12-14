@@ -185,7 +185,7 @@ def login(app: App, username: str, password: str):
 
 def get_browser_login_url(app: App) -> str:
     """Returns the URL for manual log in via browser"""
-    return "{}/oauth/authorize/?{}".format(app.base_url, urlencode({
+    return "{}/oauth/authorize?{}".format(app.base_url, urlencode({
         "response_type": "code",
         "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
         "scope": SCOPES,
