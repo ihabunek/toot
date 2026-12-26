@@ -24,7 +24,7 @@ pipx installs packages from PyPI into isolated environments. It is the
 recommended installation method if there is no OS package or the package is
 outdated.
 
-Firstly, install pipx following their [installation instructions](https://pipx.pypa.io/stable/installation/).
+Firstly, install pipx following their [installation instructions](https://pipx.pypa.io/stable/how-to/install-pipx.html).
 
 Install toot:
 
