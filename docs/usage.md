@@ -132,6 +132,17 @@ toot timeline --once            # don't prompt to fetch more toots
 
 Add `--help` to see all the options.
 
+Notifications
+-------------
+
+By default, `toot notifications` requests the 20 most recent notifications.
+Use `--limit` to request a different number, subject to your server's limit:
+
+```sh
+toot notifications --limit 1
+toot notifications -t mention -l 5 --json
+```
+
 Status actions
 --------------
 
