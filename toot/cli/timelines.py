@@ -120,6 +120,10 @@ def bookmarks(
     help="Reverse the order of the shown notifications (newest on top)"
 )
 @click.option(
+    "--limit", "-l", type=click.IntRange(min=1), default=20,
+    help="Maximum number of recent notifications to fetch (subject to server limits)"
+)
+@click.option(
     "--type", "-t", "types",
     type=click.Choice(NOTIFICATION_TYPE_CHOICES),
     multiple=True,
@@ -142,6 +146,7 @@ def notifications(
     clear: bool,
     reverse: bool,
     mentions: bool,
+    limit: int,
     types: Tuple[str],
     exclude_types: Tuple[str],
     json: bool,
@@ -156,7 +161,9 @@ def notifications(
         print_warning("`--mentions` option is deprecated in favour of `--type mentions`")
         types = ("mention",)
 
-    response = api.get_notifications(ctx.app, ctx.user, types=types, exclude_types=exclude_types)
+    response = api.get_notifications(
+        ctx.app, ctx.user, types=types, exclude_types=exclude_types, limit=limit
+    )
 
     if json:
         if reverse:
