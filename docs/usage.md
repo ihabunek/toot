@@ -143,6 +143,17 @@ toot favourite 123456
 toot reblog 123456
 ```
 
+By default, replying links your post to the original status without adding
+any mentions. Use `--mention-author` to address the author, or `--mention-all`
+to also include the accounts they mentioned. Your own account is skipped.
+
+```sh
+toot post --reply-to 123456 --mention-author "Thanks!"
+toot post --reply-to 123456 --mention-all "See you both there."
+```
+
+For a direct message, the accounts you mention are its recipients.
+
 If it's your own status you can also delete pin or delete it:
 
 ```sh

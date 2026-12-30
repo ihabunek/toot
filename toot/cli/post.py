@@ -1,5 +1,6 @@
 import click
 import os
+import re
 import sys
 
 from datetime import datetime, timedelta, timezone
@@ -65,6 +66,14 @@ from toot.utils.datetime import parse_datetime
     help="Reply to the last posted status to continue the thread.",
     is_flag=True,
     default=False,
+)
+@click.option(
+    "--mention-author/--no-mention-author",
+    help="When replying, mention the author of the original status.",
+)
+@click.option(
+    "--mention-all/--no-mention-all",
+    help="When replying, mention the author and everyone mentioned in the original status.",
 )
 @click.option(
     "--language", "-l",
@@ -133,6 +142,8 @@ def post(
     sensitive: bool,
     spoiler_text: Optional[str],
     reply_to: Optional[str],
+    mention_author: bool,
+    mention_all: bool,
     language: Optional[str],
     editor: Optional[str],
     scheduled_at: Optional[str],
@@ -157,10 +168,21 @@ def post(
     else:
         user, app = ctx.user, ctx.app
 
+    reply_to = _get_reply_to(app, user, reply_to, reply_last)
+
+    parent = None
+    if reply_to and (mention_author or mention_all):
+        parent = api.fetch_status(app, user, reply_to).json()
+
     media_ids = _upload_media(app, user, media, descriptions, thumbnails)
     status_text = _get_status_text(text, editor, media)
     scheduled_at = _get_scheduled_at(scheduled_at, scheduled_in)
-    reply_to = _get_reply_to(app, user, reply_to, reply_last)
+
+    if parent is not None and (status_text or media_ids):
+        if parent.get("reblog"):
+            parent = parent["reblog"]
+            reply_to = parent["id"]
+        status_text = _add_reply_mentions(status_text, parent, user, mention_all)
 
     if not status_text and not media_ids:
         raise click.ClickException("You must specify either text or media to post.")
@@ -269,6 +291,31 @@ def _get_reply_to(app, user, reply_to, reply_last):
             raise click.ClickException(f"Cannot reply-last, no previous post ID found for {user}")
 
     return reply_to
+
+
+def _add_reply_mentions(text, parent, user, mention_all):
+    def normalize(acct):
+        return acct.lower().removesuffix("@" + user.instance.lower())
+
+    accounts = [parent["account"]["acct"]]
+    if mention_all:
+        accounts.extend(m["acct"] for m in (parent.get("mentions") or []))
+
+    # Avoid mentioning ourselves or repeating handles already in the reply.
+    seen = {normalize(user.username)}
+    for acct in re.findall(r"(?<![\w@])@([\w-]+(?:@[\w-]+(?:\.[\w-]+)*)?)", text or ""):
+        seen.add(normalize(acct))
+
+    mentions = []
+    for acct in accounts:
+        key = normalize(acct)
+        if key not in seen:
+            mentions.append("@" + acct)
+            seen.add(key)
+
+    if not mentions:
+        return text
+    return " ".join(mentions + ([text] if text else []))
 
 
 def _upload_media(app, user, media, descriptions, thumbnails):
