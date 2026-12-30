@@ -6,6 +6,7 @@ from click.testing import CliRunner
 from toot import User
 from toot.cli import Context, TootObj
 from toot.cli.post import post
+from toot.exceptions import ApiError
 
 
 @pytest.fixture
@@ -69,3 +70,30 @@ def test_reply_last_skips_own_account(reply, monkeypatch):
     assert result.exit_code == 0, result.output
     assert submit.call_args.args[2] == "Hi"
     assert submit.call_args.kwargs["in_reply_to_id"] == "42"
+
+
+def test_failed_parent_lookup_skips_upload_and_editor(reply, monkeypatch):
+    obj, fetch, submit = reply
+    fetch.side_effect = ApiError("Parent unavailable")
+    upload = Mock(return_value=[])
+    editor = Mock(return_value="my draft")
+    monkeypatch.setattr("toot.cli.post._upload_media", upload)
+    monkeypatch.setattr("toot.cli.post.sys", Mock(**{"stdin.isatty.return_value": True}))
+    monkeypatch.setattr("toot.cli.post.editor_input", editor)
+
+    result = CliRunner().invoke(
+        post, ["-r", "42", "--mention-author", "--editor", "vim", "my draft"], obj=obj
+    )
+    assert result.exit_code == 1
+    assert "Parent unavailable" in result.output
+    upload.assert_not_called()
+    editor.assert_not_called()
+    submit.assert_not_called()
+
+
+def test_mention_all_without_mentions_field(reply):
+    obj, fetch, submit = reply
+    fetch.return_value.json.return_value = {"account": {"acct": "author"}}
+    result = CliRunner().invoke(post, ["-r", "42", "--mention-all", "Hi"], obj=obj)
+    assert result.exit_code == 0, result.output
+    assert submit.call_args.args[2] == "@author Hi"

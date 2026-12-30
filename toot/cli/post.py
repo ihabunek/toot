@@ -168,13 +168,17 @@ def post(
     else:
         user, app = ctx.user, ctx.app
 
+    reply_to = _get_reply_to(app, user, reply_to, reply_last)
+
+    parent = None
+    if reply_to and (mention_author or mention_all):
+        parent = api.fetch_status(app, user, reply_to).json()
+
     media_ids = _upload_media(app, user, media, descriptions, thumbnails)
     status_text = _get_status_text(text, editor, media)
     scheduled_at = _get_scheduled_at(scheduled_at, scheduled_in)
-    reply_to = _get_reply_to(app, user, reply_to, reply_last)
 
-    if reply_to and (mention_author or mention_all) and (status_text or media_ids):
-        parent = api.fetch_status(app, user, reply_to).json()
+    if parent is not None and (status_text or media_ids):
         if parent.get("reblog"):
             parent = parent["reblog"]
             reply_to = parent["id"]
@@ -295,7 +299,7 @@ def _add_reply_mentions(text, parent, user, mention_all):
 
     accounts = [parent["account"]["acct"]]
     if mention_all:
-        accounts.extend(m["acct"] for m in parent["mentions"])
+        accounts.extend(m["acct"] for m in (parent.get("mentions") or []))
 
     # Avoid mentioning ourselves or repeating handles already in the reply.
     seen = {normalize(user.username)}
