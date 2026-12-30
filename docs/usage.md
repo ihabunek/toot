@@ -75,6 +75,11 @@ export EDITOR=vim
 toot post --editor
 ```
 
+If the server rejects a post written in an editor, toot prints the path to
+your temporary draft. Run the same command again and choose **Open** to
+edit the saved text. Only the text is saved, so include any attachments and
+options from the original command.
+
 ### Attachments
 
 You can attach media to your status. Mastodon supports images, video and audio

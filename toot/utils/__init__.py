@@ -103,7 +103,7 @@ Everything below it will be ignored.
 
 def editor_input(editor: str, initial_text: str) -> str:
     """Lets user input text using an editor."""
-    tmp_path = _tmp_status_path()
+    tmp_path = tmp_status_path()
     initial_text = (initial_text or "") + EDITOR_INPUT_INSTRUCTIONS
 
     if not _use_existing_tmp_file(tmp_path):
@@ -119,12 +119,12 @@ def editor_input(editor: str, initial_text: str) -> str:
 
 def delete_tmp_status_file() -> None:
     try:
-        os.unlink(_tmp_status_path())
+        os.unlink(tmp_status_path())
     except FileNotFoundError:
         pass
 
 
-def _tmp_status_path() -> str:
+def tmp_status_path() -> str:
     tmp_dir = tempfile.gettempdir()
     return f"{tmp_dir}/.status.toot"
 
