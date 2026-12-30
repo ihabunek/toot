@@ -14,7 +14,8 @@ from toot.tui.constants import VISIBILITY_OPTIONS  # move to top-level ?
 
 from toot.cli.validators import validate_duration, validate_language
 from toot.entities import MediaAttachment, from_dict
-from toot.utils import EOF_KEY, delete_tmp_status_file, editor_input, multiline_input
+from toot.exceptions import ApiError
+from toot.utils import EOF_KEY, delete_tmp_status_file, editor_input, multiline_input, tmp_status_path
 from toot.utils.datetime import parse_datetime
 
 
@@ -158,30 +159,36 @@ def post(
         user, app = ctx.user, ctx.app
 
     media_ids = _upload_media(app, user, media, descriptions, thumbnails)
-    status_text = _get_status_text(text, editor, media)
+    status_text, draft_path = _get_status_text(text, editor, media)
     scheduled_at = _get_scheduled_at(scheduled_at, scheduled_in)
     reply_to = _get_reply_to(app, user, reply_to, reply_last)
 
     if not status_text and not media_ids:
         raise click.ClickException("You must specify either text or media to post.")
 
-    response = api.post_status(
-        app,
-        user,
-        status_text,
-        visibility=visibility,
-        media_ids=media_ids,
-        sensitive=sensitive,
-        spoiler_text=spoiler_text,
-        in_reply_to_id=reply_to,
-        language=language,
-        scheduled_at=scheduled_at,
-        content_type=content_type,
-        poll_options=poll_option,
-        poll_expires_in=poll_expires_in,
-        poll_multiple=poll_multiple,
-        poll_hide_totals=poll_hide_totals,
-    )
+    try:
+        response = api.post_status(
+            app,
+            user,
+            status_text,
+            visibility=visibility,
+            media_ids=media_ids,
+            sensitive=sensitive,
+            spoiler_text=spoiler_text,
+            in_reply_to_id=reply_to,
+            language=language,
+            scheduled_at=scheduled_at,
+            content_type=content_type,
+            poll_options=poll_option,
+            poll_expires_in=poll_expires_in,
+            poll_multiple=poll_multiple,
+            poll_hide_totals=poll_hide_totals,
+        )
+    except ApiError:
+        if draft_path and os.path.isfile(draft_path):
+            click.echo(f"Draft saved at {draft_path}. Repeat your toot post --editor command "
+                       "and choose Open to recover the text.", err=True)
+        raise
 
     status = response.json()
 
@@ -197,7 +204,8 @@ def post(
 
     save_last_post_id(app, user, status["id"])
 
-    delete_tmp_status_file()
+    if draft_path:
+        delete_tmp_status_file()
 
 
 @cli.command()
@@ -237,12 +245,12 @@ def _get_status_text(text, editor, media):
 
     if isatty:
         if editor:
-            text = editor_input(editor, text)
+            return editor_input(editor, text), tmp_status_path()
         elif not text and not media:
             click.echo(f"Write or paste your toot. Press {EOF_KEY} to post it.")
             text = multiline_input()
 
-    return text
+    return text, None
 
 
 def _get_scheduled_at(scheduled_at, scheduled_in):
